@@ -250,49 +250,100 @@ int main() {
         
     }
 
-    Coord t1 = {47, 30}, t2 = {29, 59}, t3 = {56, 35};
+    // adjacency list should be constructed
+    Coord one = {47, 30};
+    Coord two = {29, 59};
+    Coord three = {56, 35};
+    int target_node = 2026;
 
-    std::map<int, Coord> coords;
-    std::set<Coord> used;
-    // set point 1 as (0,0)
-    coords[1] = {0, 0};
-    used.insert({0, 0});
+    // adjacency list should be constructed
+    std::map<int,int> distances_1 = sssp_bfs(adjacency_list, 1);
+    std::map<int,int> distances_2 = sssp_bfs(adjacency_list, 2);
+    std::map<int,int> distances_3 = sssp_bfs(adjacency_list, 3);
 
-    if (!dfs(adjacency_list, coords, used)) return 1;
-    // find the shift
+    // find a point which resolves
+    int fourth;
+    Coord fourth_coord;
+    for (auto& point : adjacency_list) {
+        int node = point.first;
+        if (node <= 3) continue;
 
-    std::vector<std::function<Coord(Coord)>> syms = {
-        [](Coord p){ return Coord{ p.first,  p.second}; },
-        [](Coord p){ return Coord{-p.first,  p.second}; },
-        [](Coord p){ return Coord{ p.first, -p.second}; },
-        [](Coord p){ return Coord{-p.first, -p.second}; },
-        [](Coord p){ return Coord{ p.second,  p.first}; },
-        [](Coord p){ return Coord{-p.second,  p.first}; },
-        [](Coord p){ return Coord{ p.second, -p.first}; },
-        [](Coord p){ return Coord{-p.second, -p.first}; },
-    };
-    
-    for (auto& S : syms) {
-        Coord s1 = S(coords[1]);
-        Coord shift = {t1.first - s1.first, t1.second - s1.second};
+        std::vector<int> distances(3);
+        distances[0] = distances_1[node];
+        distances[1] = distances_2[node];
+        distances[2] = distances_3[node];
 
-        Coord q2 = S(coords[2]);
-        Coord new2 = {q2.first + shift.first, q2.second + shift.second};
-
-        Coord q3 = S(coords[3]);
-        Coord new3 = {q3.first + shift.first, q3.second + shift.second};
-
-        if (new2 == t2 && new3 == t3) {
-            Coord qo = S(coords[2026]);
-            output = {qo.first + shift.first, qo.second + shift.second};
-            break;
+        std::vector<Coord> possible_points;
+        int x = one.first;
+        int y = one.second;
+        for (int i = 0; i < distances[0]; i++) {
+            // quadrant 2
+            possible_points.push_back({x - distances[0] + i, y + i});
+            // quadrant 1
+            possible_points.push_back({x+i, y + distances[0] - i});
+            // quad 4
+            possible_points.push_back({x + distances[0] - i, y - i});
+            // quad 3
+            possible_points.push_back({x - i, y - distances[0]});
         }
 
+        // for each point, check if its distances match that from point 2 and 3
+        std::vector<Coord> valid_points;
+        for (Coord p : possible_points) {
+            int dist_to_2 = abs(two.first - p.first) + abs(two.second - p.second);
+            int dist_to_3 = abs(three.first - p.first) + abs(three.second - p.second);
+
+            if (dist_to_2 == distances[1] && dist_to_3 == distances[2]) {
+                valid_points.push_back(p);
+            }
+        }
+
+        if (valid_points.size() == 1) {
+            // found our point
+            fourth = node;
+            fourth_coord = valid_points[0];
+            break;
+        }
     }
 
-    std::cout << output.first << ',' << output.second << '\n';
+    std::map<int,int> distances_4 = sssp_bfs(adjacency_list, fourth);
+
+    // dist for each edge is 1, can find 3 distances for target node
+    int dist_from_1 = distances_1[target_node];
+    int dist_from_2 = distances_2[target_node];
+    int dist_from_3 = distances_3[target_node];
+    int dist_from_4 = distances_4[target_node];
+
+    // find all points which have a dist of dist_from_1 from point 1
+    std::vector<std::pair<int, int>> possible_points;
+    int x = one.first;
+    int y = one.second;
+    for (int i = 0; i < dist_from_1; i++) {
+        // quadrant 2
+        possible_points.push_back({x - dist_from_1 + i, y + i});
+        // quadrant 1
+        possible_points.push_back({x+i, y + dist_from_1 - i});
+        // quad 4
+        possible_points.push_back({x + dist_from_1 - i, y - i});
+        // quad 3
+        possible_points.push_back({x - i, y - dist_from_1});
+    }
+
+    // for each point, check if its distances match that from point 2 and 3
+    for (std::pair<int, int> point : possible_points) {
+        int dist_to_2 = abs(two.first - point.first) + abs(two.second - point.second);
+        int dist_to_3 = abs(three.first - point.first) + abs(three.second - point.second);
+        int dist_to_4 = abs(fourth_coord.first - point.first) + abs(fourth_coord.second - point.second);
+
+        if (dist_to_2 == dist_from_2 && dist_to_3 == dist_from_3 && dist_to_4 == dist_from_4) {
+            output = point;
+            break;
+        }
+    }
     
 
+    std::cout << output.first << "," << output.second << '\n';
+    return 0;
 
     return 0;
 }
